@@ -50,6 +50,7 @@ tests/             Test suite (URL assembly, fingerprinting, duration validation
 docs/              Design decisions, dev plan, stretch goals
 reference/         Existing production scripts (read-only reference)
 tools/             One-off operational scripts (NAS inventory for the consolidation project)
+                   and desqueal/, a drag-and-drop web page that removes whine from show recordings
 config.yaml        All configurable paths and settings
 ```
 
