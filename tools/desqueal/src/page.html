@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Desqueal</title>
+<style>
+  :root {
+    --bg: #f4f2ed; --card: #fffdf9; --ink: #1f1d1a; --muted: #6d6860; --line: #ddd8ce;
+    --accent: #1f5f8b; --accent-ink: #fff; --squeal: #d2462e; --squeal-soft: rgba(210, 70, 46, .22);
+    --bar: #b9b2a5; --ok: #2f7d4a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #191816; --card: #23211e; --ink: #ece8e1; --muted: #a39d93; --line: #3a3732;
+      --accent: #6aa9d6; --accent-ink: #0f1a22; --squeal: #ff7a5c; --squeal-soft: rgba(255, 122, 92, .25); --bar: #5d5850; --ok: #6cc28a; }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 32px 20px 60px; }
+  h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: -.01em; }
+  .sub { color: var(--muted); margin: 0 0 22px; max-width: 62ch; }
+  #drop { border: 2px dashed var(--line); border-radius: 14px; padding: 34px 20px; text-align: center; background: var(--card);
+    cursor: pointer; transition: border-color .15s, background .15s; }
+  #drop.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--card)); }
+  #drop strong { font-size: 17px; }
+  #drop .hint { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .bar-row { display: flex; gap: 10px; align-items: center; margin: 18px 0 8px; flex-wrap: wrap; }
+  .bar-row .grow { flex: 1; }
+  button { font: inherit; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 7px 13px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--muted); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  .segs { display: inline-flex; }
+  button.seg { border-radius: 0; margin-left: -1px; white-space: nowrap; }
+  button.seg:first-child { border-radius: 8px 0 0 8px; margin-left: 0; }
+  button.seg:last-child { border-radius: 0 8px 8px 0; }
+  button.seg.on { background: var(--ink); color: var(--bg); border-color: var(--ink); position: relative; z-index: 1; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin-top: 14px; }
+  .card h2 { font-size: 16px; margin: 0; word-break: break-all; }
+  .meta { color: var(--muted); font-size: 13px; }
+  .head { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; }
+  .x { border: none; background: none; color: var(--muted); font-size: 18px; padding: 0 4px; line-height: 1; }
+  .status { margin-top: 10px; font-size: 14px; }
+  .status.err { color: var(--squeal); }
+  .status.done { color: var(--ok); }
+  progress { width: 100%; height: 8px; accent-color: var(--accent); }
+  .found { margin: 10px 0 8px; }
+  .found b { font-weight: 600; }
+  canvas.tl { width: 100%; height: 64px; display: block; border-radius: 6px; background: color-mix(in srgb, var(--line) 35%, var(--card)); cursor: crosshair; }
+  .legend { display: flex; gap: 16px; color: var(--muted); font-size: 12px; margin-top: 4px; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  .player { display: flex; gap: 10px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+  .player .pos { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; min-width: 120px; }
+  .actions { display: flex; gap: 10px; margin-top: 14px; align-items: center; flex-wrap: wrap; }
+  details { margin-top: 26px; color: var(--muted); font-size: 14px; }
+  details summary { cursor: pointer; color: var(--ink); }
+  details label { display: inline-flex; gap: 6px; align-items: center; margin: 10px 18px 0 0; }
+  details input { width: 80px; font: inherit; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+  details p { max-width: 70ch; }
+  select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); margin-left: 4px; }
+  a.dl { color: var(--accent); font-weight: 600; }
+  .warn { color: var(--squeal); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Desqueal</h1>
+  <p class="sub">Removes a steady electrical whine or squeal from radio-show recordings. It learns the whine's exact tones from each file, then cuts them only where they show up, so music without the whine passes through unchanged.</p>
+
+  <div id="drop" tabindex="0" role="button" aria-label="Choose audio files">
+    <strong>Drop MP3 or WAV files here</strong>
+    <div class="hint">or click to choose · several at once is fine · everything stays on this computer</div>
+    <input id="pick" type="file" accept=".mp3,.wav,audio/*" multiple hidden>
+  </div>
+
+  <div class="bar-row" id="allRow" hidden>
+    <span class="meta grow" id="allMeta"></span>
+    <button id="saveAll" class="primary">Clean all…</button>
+  </div>
+
+  <div id="files"></div>
+
+  <details>
+    <summary>Settings and how it works</summary>
+    <div>
+      <label>Lowest tone <input id="fmin" type="number" value="4000" min="200" max="15000" step="100"> Hz</label>
+      <label>Highest tone <input id="fmax" type="number" value="16500" min="3000" max="22000" step="100"> Hz</label>
+      <button id="reanalyze">Re-listen to all files</button>
+    </div>
+    <p>Pass 1 listens through the whole file for narrow tones that stay at one exact pitch for a large part of the show. Voices and instruments move around; a whine doesn't. It then listens a second time with those tones blanked out, to catch fainter side tones that were hiding next to them. Pass 2 goes through again in short overlapping slices. In each slice where those tones stick out, it pulls just those narrow bands (about 30 Hz each) down to the level of the sound around them. Slices without the whine are left alone.</p>
+    <p>Choose MP3 (constant bitrate; 192 kbps is about 85 MB per hour and matches most archives) or WAV (16-bit, lossless, about 635 MB per hour). When an MP3 goes in and an MP3 comes out, its tags (title, date, artwork) are copied over. MP3s are encoded with LAME. MP3 files are decoded with the browser's built-in decoder (Chrome, Edge and Firefox). In browsers without it, the whole file is decoded in memory, which only works for shorter files.</p>
+  </details>
+</main>
+
+<script id="dq-worker-src" type="text/plain">
+/*CORE*/
+/*WORKER*/
+</script>
+
+<script>
+'use strict';
+(function () {
+  var $ = function (s, el) { return (el || document).querySelector(s); };
+  var workerUrl = URL.createObjectURL(new Blob([$('#dq-worker-src').textContent], { type: 'text/javascript' }));
+  var files = [], nextId = 1, audioCtx = null, playing = null;
+  var api = window.desqueal = { files: files, addFiles: addFiles, onCleaned: null };
+
+  var FORMATS = [{ v: 'mp3-128', t: 'MP3, 128 kbps' }, { v: 'mp3-192', t: 'MP3, 192 kbps' }, { v: 'mp3-256', t: 'MP3, 256 kbps' },
+    { v: 'mp3-320', t: 'MP3, 320 kbps' }, { v: 'wav', t: 'WAV (lossless, large)' }];
+  var format = 'mp3-192';
+  try { var saved = localStorage.getItem('desqueal.format'); if (FORMATS.some(function (o) { return o.v === saved; })) format = saved; } catch (e) { /* private mode */ }
+  // keep the show's ID3 tags (title, date, artwork...) when an MP3 goes in and an MP3 comes out
+  async function readTags(f) {
+    var t = { v2: null, v1: null }, file = f.file;
+    if (!file || !/\.mp3$/i.test(f.name) || file.size < 138) return t;
+    var h = new Uint8Array(await file.slice(0, 10).arrayBuffer());
+    if (h[0] === 0x49 && h[1] === 0x44 && h[2] === 0x33) {
+      var len = 10 + ((h[6] & 0x7f) << 21 | (h[7] & 0x7f) << 14 | (h[8] & 0x7f) << 7 | (h[9] & 0x7f)) + ((h[5] & 0x10) ? 10 : 0);
+      if (len < file.size) t.v2 = await file.slice(0, len).arrayBuffer();
+    }
+    var tail = await file.slice(file.size - 128).arrayBuffer(), u = new Uint8Array(tail);
+    if (u[0] === 0x54 && u[1] === 0x41 && u[2] === 0x47) t.v1 = tail;
+    return t;
+  }
+  function opts() { return { fmin: +$('#fmin').value || 4000, fmax: +$('#fmax').value || 16500 }; }
+  function fmtTime(s) {
+    s = Math.max(0, s); var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = Math.floor(s % 60);
+    return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0');
+  }
+  function fmtBytes(b) { return b > 1e9 ? (b / 1e9).toFixed(2) + ' GB' : (b / 1e6).toFixed(0) + ' MB'; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  // ---- worker jobs: one worker per job, so cancel = terminate
+  function job(f, msg, onProgress, transfer, helper) {
+    return new Promise(function (resolve, reject) {
+      var w = new Worker(workerUrl);
+      f.worker = w; f.helper = helper || null;
+      function stop() { w.terminate(); if (helper) helper.terminate(); if (f.worker === w) { f.worker = null; f.helper = null; } }
+      if (helper) helper.onmessage = function (e) { if (e.data.type === 'error') { stop(); reject(new Error('MP3 encoder: ' + e.data.message)); } };
+      msg.id = f.id;
+      if (f.pcm) msg.pcm = f.pcm; else msg.file = f.file;
+      w.onmessage = function (e) {
+        var m = e.data;
+        if (m.type === 'progress') { onProgress && onProgress(m); return; }
+        if (m.type === 'source') { f.source = m; return; }
+        stop();
+        if (m.type === 'error') { if (m.stack) console.error(m.stack); reject(new Error(m.message)); }
+        else if (m.type === 'needPcm') decodeInPage(f).then(function () { return job(f, msg, onProgress); }).then(resolve, reject);
+        else resolve(m);
+      };
+      w.onerror = function (e) { stop(); reject(new Error(e.message || 'Worker failed')); };
+      w.postMessage(msg, transfer || []);
+    });
+  }
+  async function decodeInPage(f) {
+    setStatus(f, 'Decoding with the browser (this format needs the whole file in memory)…');
+    var ctx = new OfflineAudioContext(1, 1, 44100);
+    var buf = await ctx.decodeAudioData(await f.file.arrayBuffer());
+    f.pcm = { sr: buf.sampleRate, L: buf.getChannelData(0), R: buf.numberOfChannels > 1 ? buf.getChannelData(1) : null };
+  }
+
+  // ---- file cards
+  function addFiles(list) {
+    Array.prototype.forEach.call(list, function (file) {
+      var f = { id: nextId++, file: file, name: file.name, state: 'queued' };
+      f.el = document.createElement('div'); f.el.className = 'card';
+      f.el.innerHTML = '<div class="head"><h2>' + esc(file.name) + '</h2><span class="meta">' + fmtBytes(file.size) +
+        ' <button class="x" title="Remove">×</button></span></div><div class="body"><div class="status meta">Waiting…</div></div>';
+      $('.x', f.el).onclick = function () { removeFile(f); };
+      $('#files').appendChild(f.el);
+      files.push(f);
+    });
+    pump(); refreshAll();
+  }
+  function removeFile(f) {
+    if (f.worker) f.worker.terminate();
+    if (f.helper) f.helper.terminate();
+    if (playing && playing.f === f) stopPlay();
+    f.el.remove(); files.splice(files.indexOf(f), 1); refreshAll();
+  }
+  function setStatus(f, html, cls) { $('.body', f.el).innerHTML = '<div class="status ' + (cls || 'meta') + '">' + html + '</div>'; }
+  function showProgress(f, m, extra) {
+    var pct = Math.round(m.frac * 100), eta = '';
+    if (m.elapsed > 2 && m.frac > 0.02) eta = ' · about ' + fmtTime(m.elapsed / m.frac - m.elapsed) + ' left';
+    var b = $('.body', f.el);
+    if (!$('progress', b)) b.innerHTML = '<div class="status meta"><span class="ph"></span></div><progress max="100"></progress>' + (extra || '');
+    $('.ph', b).textContent = m.phase + '… ' + pct + '%' + eta;
+    $('progress', b).value = pct;
+  }
+
+  // analyse at most two files at once
+  function pump() {
+    var busy = files.filter(function (f) { return f.state === 'analyzing'; }).length;
+    files.forEach(function (f) {
+      if (f.state === 'queued' && busy < 2) { busy++; analyze(f); }
+    });
+  }
+  async function analyze(f) {
+    f.state = 'analyzing'; f.result = null; f.preview = null;
+    setStatus(f, 'Starting…');
+    try {
+      var r = await job(f, { cmd: 'analyze', opts: opts() }, function (m) { showProgress(f, m); });
+      f.an = r; f.state = 'ready';
+      renderReady(f);
+      if (r.lines.length) pickPreview(f);
+    } catch (e) { f.state = 'error'; setStatus(f, 'Couldn’t read this file: ' + esc(e.message), 'err'); }
+    pump(); refreshAll();
+  }
+
+  function summarize(an) {
+    var L = an.lines.filter(function (l) { return !l.side; }), nSide = an.lines.length - L.length;
+    if (!L.length) return 'No steady whine found in this file. Nothing to clean.';
+    var gaps = [];
+    for (var i = 1; i < L.length; i++) gaps.push(L[i].freq - L[i - 1].freq);
+    gaps.sort(function (a, b) { return a - b; });
+    var med = gaps.length ? gaps[gaps.length >> 1] : 0;
+    var regular = gaps.length > 4 && gaps.filter(function (g) { return Math.abs(g - med) < med * 0.08; }).length > gaps.length * 0.6;
+    var on = 0; for (var j = 0; j < an.counts.length; j++) if (an.counts[j] >= an.gate) on++;
+    var pct = Math.round(100 * on / Math.max(1, an.counts.length));
+    return 'Found <b>' + L.length + ' whine tone' + (L.length > 1 ? 's' : '') + '</b> between ' + (L[0].freq / 1000).toFixed(1) + ' and ' +
+      (L[L.length - 1].freq / 1000).toFixed(1) + ' kHz' + (regular ? ' (evenly spaced, ' + med.toFixed(0) + ' Hz apart)' : '') +
+      (nSide ? ', plus ' + nSide + ' fainter side tone' + (nSide > 1 ? 's' : '') + ' next to them' : '') +
+      '. Audible in about <b>' + pct + '%</b> of the recording.';
+  }
+
+  function renderReady(f) {
+    var an = f.an, has = an.lines.length > 0;
+    var b = $('.body', f.el);
+    b.innerHTML =
+      '<div class="meta">' + fmtTime(an.duration) + ' · ' + an.kind + ' · ' + (an.sr / 1000) + ' kHz</div>' +
+      '<div class="found">' + summarize(an) + '</div>' +
+      (has ? '<canvas class="tl"></canvas><div class="legend"><span><i style="background:var(--bar)"></i>loudness</span>' +
+        '<span><i style="background:var(--squeal)"></i>how much of the time the whine is there</span><span><i style="border:2px solid var(--accent)"></i>preview clip (click the strip to move it)</span></div>' +
+        '<div class="player"><button class="play" disabled>▶ Play preview</button><span class="segs">' +
+        '<button class="seg on" data-m="orig">Original</button><button class="seg" data-m="clean">Cleaned</button><button class="seg" data-m="removed">Removed only</button></span>' +
+        '<span class="pos">Preparing preview…</span></div>' +
+        '<div class="actions"><label class="meta">Save as <select class="fmt">' + FORMATS.map(function (o) { return '<option value="' + o.v + '">' + o.t + '</option>'; }).join('') +
+        '</select></label><button class="primary save">Save cleaned file…</button><span class="out meta"></span></div>' : '');
+    if (!has) return;
+    var cv = $('canvas', b);
+    cv.onclick = function (e) {
+      var r = cv.getBoundingClientRect(), t = (e.clientX - r.left) / r.width * an.duration;
+      pickPreview(f, Math.max(0, Math.min(an.duration - 20, t - 10)));
+    };
+    $('.play', b).onclick = function () { togglePlay(f); };
+    b.querySelectorAll('.seg').forEach(function (s) { s.onclick = function () { setMode(f, s.dataset.m); }; });
+    $('.save', b).onclick = function () { saveOne(f); };
+    var sel = $('.fmt', b); sel.value = format;
+    sel.onchange = function () { format = sel.value; try { localStorage.setItem('desqueal.format', format); } catch (e) { /* private mode */ }
+      document.querySelectorAll('select.fmt').forEach(function (x) { x.value = format; }); };
+    f.mode = f.mode || 'orig';
+    setMode(f, f.mode);
+    drawTimeline(f);
+  }
+
+  function drawTimeline(f) {
+    var cv = $('canvas.tl', f.el); if (!cv) return;
+    var an = f.an, dpr = window.devicePixelRatio || 1, W = Math.max(100, cv.clientWidth * dpr), H = 64 * dpr;
+    cv.width = W; cv.height = H;
+    var g = cv.getContext('2d'), cs = getComputedStyle(document.documentElement);
+    var cBar = cs.getPropertyValue('--bar'), cSq = cs.getPropertyValue('--squeal'), cAcc = cs.getPropertyValue('--accent'), cMut = cs.getPropertyValue('--muted');
+    var n = an.counts.length, top = 16 * dpr, ph = H - top;
+    // loudness scaled between its 5th and 99.5th percentile: broadcast audio is heavily compressed
+    var sorted = Float32Array.from(an.loud).sort(), lo = sorted[Math.floor(n * 0.05)], hi = sorted[Math.floor(n * 0.995)] + 0.1;
+    var cols = Math.floor(W);
+    for (var x = 0; x < cols; x++) {
+      var a = Math.floor(x / cols * n), e = Math.max(a + 1, Math.floor((x + 1) / cols * n)), lv = 0, sq = 0, c = 0;
+      for (var j = a; j < e && j < n; j++) { lv += an.loud[j]; c++; if (an.counts[j] >= an.gate) sq++; }
+      lv /= Math.max(1, c);
+      var h = (0.15 + 0.85 * Math.max(0, Math.min(1, (lv - lo) / (hi - lo)))) * ph;
+      g.fillStyle = cBar; g.fillRect(x, H - h, 1, h);
+      if (sq) { var hs = sq / Math.max(1, c) * ph; g.globalAlpha = 0.75; g.fillStyle = cSq; g.fillRect(x, H - hs, 1, hs); g.globalAlpha = 1; }
+    }
+    // time ticks, spaced so the labels never collide
+    var steps = [10, 30, 60, 300, 600, 1800, 3600], minGap = 64 * dpr, step = steps[steps.length - 1];
+    for (var si = 0; si < steps.length; si++) if (steps[si] / an.duration * W >= minGap) { step = steps[si]; break; }
+    g.fillStyle = cMut; g.font = (10 * dpr) + 'px system-ui'; g.textBaseline = 'top';
+    for (var t = step; t < an.duration; t += step) { var tx = t / an.duration * W; g.fillRect(tx, 0, 1, 5 * dpr); g.fillText(fmtTime(t), tx + 3 * dpr, 2 * dpr); }
+    if (f.previewAt != null) {
+      var px = f.previewAt / an.duration * W, pw = Math.max(3 * dpr, 20 / an.duration * W);
+      g.strokeStyle = cAcc; g.lineWidth = 2 * dpr; g.strokeRect(px, dpr, pw, H - 2 * dpr);
+      if (playing && playing.f === f) {
+        var pt = (audioCtx.currentTime - playing.start) % playing.len;
+        g.fillStyle = cAcc; g.fillRect(px + pt / playing.len * pw, 0, 2 * dpr, H);
+      }
+    }
+  }
+
+  // choose the 20 s with the most whine, unless the user clicked somewhere
+  async function pickPreview(f, t0) {
+    var an = f.an, dur = Math.min(20, an.duration);
+    if (t0 == null) {
+      var hop = an.hop, w = Math.max(1, Math.round(dur / hop)), c = an.counts, best = 0, bestAt = 0, s = 0;
+      for (var i = 0; i < c.length; i++) {
+        s += c[i] >= an.gate ? 1 : 0;
+        if (i >= w) s -= c[i - w] >= an.gate ? 1 : 0;
+        if (i >= w - 1 && s > best) { best = s; bestAt = (i - w + 1) * hop; }
+      }
+      t0 = bestAt;
+    }
+    if (playing && playing.f === f) stopPlay();
+    f.previewAt = t0; f.preview = null; f.bufs = null; drawTimeline(f);
+    var pos = $('.pos', f.el), play = $('.play', f.el);
+    if (pos) pos.textContent = 'Preparing preview…';
+    if (play) play.disabled = true;
+    var my = f.previewToken = {};
+    try {
+      var r = await job(f, { cmd: 'preview', t0: t0, dur: dur, lines: f.an.lines, opts: opts() });
+      if (f.previewToken !== my) return;
+      f.preview = r;
+      if (pos) pos.textContent = fmtTime(t0) + ' – ' + fmtTime(t0 + dur);
+      if (play) play.disabled = false;
+    } catch (e) { if (pos) pos.textContent = 'Preview failed: ' + e.message; }
+  }
+
+  // ---- A/B player: all three versions play in sync, the buttons just switch which one you hear
+  function togglePlay(f) {
+    if (playing && playing.f === f) { stopPlay(); return; }
+    stopPlay();
+    if (!f.preview) return;
+    audioCtx = audioCtx || new AudioContext();
+    var p = f.preview, n = p.orig[0].length;
+    function mk(chs) { var b = audioCtx.createBuffer(2, n, p.sr); b.copyToChannel(chs[0], 0); b.copyToChannel(chs[1], 1); return b; }
+    if (!f.bufs) {
+      var rem = [new Float32Array(n), new Float32Array(n)];
+      for (var c = 0; c < 2; c++) for (var i = 0; i < n; i++) rem[c][i] = p.orig[c][i] - p.clean[c][i];
+      f.bufs = { orig: mk(p.orig), clean: mk(p.clean), removed: mk(rem) };
+    }
+    var start = audioCtx.currentTime + 0.05, nodes = {};
+    Object.keys(f.bufs).forEach(function (k) {
+      var s = audioCtx.createBufferSource(), g = audioCtx.createGain();
+      s.buffer = f.bufs[k]; s.loop = true; g.gain.value = k === f.mode ? 1 : 0;
+      s.connect(g).connect(audioCtx.destination); s.start(start);
+      nodes[k] = { s: s, g: g };
+    });
+    playing = { f: f, nodes: nodes, start: start, len: n / p.sr };
+    $('.play', f.el).textContent = '■ Stop';
+    (function loop() { if (!playing || playing.f !== f) return; drawTimeline(f); requestAnimationFrame(loop); })();
+  }
+  function stopPlay() {
+    if (!playing) return;
+    var f = playing.f;
+    Object.keys(playing.nodes).forEach(function (k) { try { playing.nodes[k].s.stop(); } catch (e) { /* already stopped */ } });
+    playing = null;
+    var b = $('.play', f.el); if (b) b.textContent = '▶ Play preview';
+    drawTimeline(f);
+  }
+  function setMode(f, m) {
+    f.mode = m;
+    f.el.querySelectorAll('.seg').forEach(function (s) { s.classList.toggle('on', s.dataset.m === m); });
+    if (playing && playing.f === f) {
+      var t = audioCtx.currentTime;
+      Object.keys(playing.nodes).forEach(function (k) { playing.nodes[k].g.gain.setTargetAtTime(k === m ? 1 : 0, t, 0.008); });
+    }
+  }
+
+  // ---- saving
+  function isMp3() { return format !== 'wav'; }
+  function outName(f) { return f.name.replace(/\.[^.]+$/, '') + ' (desquealed).' + (isMp3() ? 'mp3' : 'wav'); }
+  async function saveOne(f) {
+    var handle = null;
+    if (window.showSaveFilePicker && !api.onCleaned) {
+      try { handle = await showSaveFilePicker({ suggestedName: outName(f), types: [isMp3() ? { description: 'MP3 audio', accept: { 'audio/mpeg': ['.mp3'] } } : { description: 'WAV audio', accept: { 'audio/wav': ['.wav'] } }] }); }
+      catch (e) { if (e.name === 'AbortError') return; handle = null; }
+    }
+    return cleanFile(f, { handle: handle });
+  }
+  async function cleanFile(f, where) {
+    if (playing && playing.f === f) stopPlay();
+    f.state = 'cleaning'; refreshAll();
+    var b = $('.body', f.el), keep = b.innerHTML;
+    var cancel = '<div class="actions"><button class="cancel">Cancel</button></div>';
+    showProgress(f, { phase: 'Cleaning', frac: 0 }, cancel);
+    var canceled = false;
+    $('.cancel', b).onclick = function () { canceled = true; if (f.worker) f.worker.terminate(); if (f.helper) f.helper.terminate(); finish(); setOut('Canceled.'); };
+    function finish() { f.state = 'ready'; b.innerHTML = keep; renderReady(f); refreshAll(); }
+    function setOut(html) { var o = $('.out', f.el); if (o) o.innerHTML = html; }
+    try {
+      var msg0 = { cmd: 'clean', lines: f.an.lines, opts: opts(), outName: outName(f), format: isMp3() ? 'mp3' : 'wav' }, transfer = [], helper = null;
+      if (isMp3()) {
+        // a second worker encodes while the first one cleans; they talk over a private channel
+        var chan = new MessageChannel(), tags = await readTags(f);
+        helper = new Worker(workerUrl);
+        helper.postMessage({ cmd: 'encode', port: chan.port2, handle: where.handle, dir: where.dir, outName: outName(f), sr: f.an.sr,
+          channels: f.source && f.source.channels === 1 ? 1 : 2, bitrate: +format.split('-')[1], id3v2: tags.v2, id3v1: tags.v1 }, [chan.port2]);
+        msg0.port = chan.port1; transfer = [chan.port1];
+      } else { msg0.handle = where.handle; msg0.dir = where.dir; }
+      var r = await job(f, msg0, function (m) { if (!canceled) showProgress(f, m, cancel); }, transfer, helper);
+      if (canceled) return;
+      finish();
+      var msg = 'Done in ' + fmtTime(r.seconds) + ' · ' + fmtBytes(r.bytes) + '. ';
+      if (r.blob) {
+        if (api.onCleaned) { api.onCleaned(r.blob, outName(f)); setOut('<span class="status done">' + msg + '</span>'); }
+        else {
+          if (f.url) URL.revokeObjectURL(f.url);
+          f.url = URL.createObjectURL(r.blob);
+          setOut('<span class="status done">' + msg + '</span> <a class="dl" download="' + esc(outName(f)) + '" href="' + f.url + '">Download</a>');
+          if (where.autoDownload) $('a.dl', f.el).click();
+        }
+      } else setOut('<span class="status done">' + msg + 'Saved.</span>');
+      f.done = true;
+    } catch (e) {
+      if (canceled) return;
+      finish(); setOut('<span class="status err">Failed: ' + esc(e.message) + '</span>');
+    }
+    refreshAll();
+  }
+  $('#saveAll').onclick = async function () {
+    var todo = files.filter(function (f) { return f.state === 'ready' && f.an.lines.length; });
+    var dir = null;
+    if (window.showDirectoryPicker) {
+      try { dir = await showDirectoryPicker({ mode: 'readwrite' }); } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    for (var i = 0; i < todo.length; i++) await cleanFile(todo[i], dir ? { dir: dir } : { autoDownload: true });
+  };
+  function refreshAll() {
+    var ready = files.filter(function (f) { return f.state === 'ready' && f.an && f.an.lines.length; }).length;
+    $('#allRow').hidden = files.length < 2;
+    $('#allMeta').textContent = files.length + ' files · ' + ready + ' ready to clean';
+    $('#saveAll').disabled = !ready || files.some(function (f) { return f.state === 'cleaning'; });
+  }
+  $('#reanalyze').onclick = function () {
+    files.forEach(function (f) { if (f.state !== 'cleaning' && f.state !== 'analyzing') { f.state = 'queued'; } });
+    pump();
+  };
+
+  // ---- drag and drop
+  var drop = $('#drop'), pick = $('#pick');
+  drop.onclick = function () { pick.click(); };
+  drop.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick.click(); } };
+  pick.onchange = function () { addFiles(pick.files); pick.value = ''; };
+  ['dragenter', 'dragover'].forEach(function (t) { window.addEventListener(t, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
+  ['dragleave', 'drop'].forEach(function (t) { window.addEventListener(t, function (e) { e.preventDefault(); if (t === 'drop' || e.target === document.documentElement || !e.relatedTarget) drop.classList.remove('over'); }); });
+  window.addEventListener('drop', function (e) { if (e.dataTransfer && e.dataTransfer.files.length) addFiles(e.dataTransfer.files); });
+  window.addEventListener('resize', function () { files.forEach(drawTimeline); });
+})();
+</script>
+</body>
+</html>
